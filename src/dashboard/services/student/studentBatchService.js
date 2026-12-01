@@ -1,41 +1,96 @@
-const API_BASE = (
-  import.meta.env.VITE_API_BASE_URL || "https://localhost:7081/api"
-).replace(/\/+$/, "");
 
-const getHeaders = () => {
-  const token = localStorage.getItem("token");
-  return {
-    Accept: "application/json",
-    ...(token ? { Authorization: `Bearer ${token}` } : {}),
-  };
+import api from "../../../../src/services/api";
+
+// ==========================================
+// ERROR HANDLING
+// ==========================================
+const getErrorMessage = (error, fallbackMessage) => {
+  const data = error.response?.data;
+
+  if (data?.errors) {
+    return Object.entries(data.errors)
+      .map(([field, messages]) => {
+        return `${field}: ${
+          Array.isArray(messages) ? messages.join(", ") : messages
+        }`;
+      })
+      .join(" | ");
+  }
+
+  return (
+    data?.message ||
+    data?.Message ||
+    data?.title ||
+    error.message ||
+    fallbackMessage
+  );
 };
 
-const readResponse = async (response, fallbackMessage) => {
-  const result = await response.json().catch(() => ({}));
-  if (!response.ok || result?.success === false || result?.Success === false) {
-    throw new Error(result?.message || result?.Message || fallbackMessage);
+// ==========================================
+// RESPONSE VALIDATION
+// ==========================================
+const validateResponse = (result, fallbackMessage) => {
+  if (
+    result?.success === false ||
+    result?.Success === false
+  ) {
+    throw new Error(
+      result?.message ||
+      result?.Message ||
+      fallbackMessage
+    );
   }
+
   return result;
 };
 
+// ==========================================
+// STUDENT SERVICE
+// ==========================================
 export const studentService = {
-  getEnrolledBatches: async ({ pageNumber = 1, pageSize = 10, search = "", status = "", sortBy = "Progress" }) => {
-    const params = new URLSearchParams({
-      PageNumber: String(pageNumber),
-      PageSize: String(pageSize),
-    });
 
-    if (search) params.append("Search", search);
-    if (status) params.append("Status", status);
-    if (sortBy) params.append("SortBy", sortBy);
+  // 1. Get Enrolled Batches
+  getEnrolledBatches: async ({
+    pageNumber = 1,
+    pageSize = 10,
+    search = "",
+    status = "",
+    sortBy = "Progress",
+  } = {}) => {
+    try {
+      const params = {
+        PageNumber: pageNumber,
+        PageSize: pageSize,
+      };
 
-    const url = `${API_BASE}/Student/Get-List-Enrolled-Batches?${params.toString()}`;
+      if (search) {
+        params.Search = search;
+      }
 
-    const response = await fetch(url, {
-      method: "GET",
-      headers: getHeaders(),
-    });
+      if (status) {
+        params.Status = status;
+      }
 
-    return readResponse(response, "Failed to fetch enrolled batches.");
+      if (sortBy) {
+        params.SortBy = sortBy;
+      }
+
+      const response = await api.get(
+        "/Student/Get-List-Enrolled-Batches",
+        { params }
+      );
+
+      return validateResponse(
+        response.data,
+        "Failed to fetch enrolled batches."
+      );
+    } catch (error) {
+      throw new Error(
+        getErrorMessage(
+          error,
+          "Failed to fetch enrolled batches."
+        )
+      );
+    }
   },
 };

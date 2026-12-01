@@ -344,14 +344,13 @@ export default function EnrollmentModal({ course, onClose, onSuccess }) {
                 You have been successfully added to <br />
                 <strong className="text-slate-800 text-base">{batchName}</strong>
               </p>
-
-              <button
-                type="button"
-                onClick={onClose}
-                className="mt-8 flex w-full items-center justify-center gap-2 rounded-xl bg-slate-900 px-5 py-3.5 font-bold text-white shadow-lg transition hover:bg-slate-800 outline-none focus:outline-none"
-              >
-                Go to My Courses <ArrowRight size={17} />
-              </button>
+<button
+  type="button"
+  onClick={onClose}
+  className="mt-8 flex w-full items-center justify-center gap-2 rounded-xl border border-black bg-white px-5 py-3.5 font-bold !text-black shadow-sm transition hover:bg-slate-100 hover:!text-black outline-none focus:outline-none"
+>
+  Go to My Courses <ArrowRight size={17} />
+</button>
             </motion.div>
           )}
         </AnimatePresence>

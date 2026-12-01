@@ -193,7 +193,7 @@ export const useStudentDashboard = () => {
       setDashboard(result);
 
     } catch (err) {
-      if (err.name === "AbortError") return;
+     if (signal?.aborted) return;
 
       console.error("Student Dashboard Error:", err);
 

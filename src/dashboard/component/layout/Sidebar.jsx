@@ -13,6 +13,7 @@ import {
 import { useEffect, useState } from 'react';
 import { NavLink, useNavigate, useLocation } from 'react-router-dom';
 import { profileService } from '../../services/profileService';
+import { authService } from '../../../services/authService';
 
 /* =========================================================
    UNIQUE ANIMATION KEYFRAMES
@@ -90,6 +91,7 @@ export default function Sidebar({
   const [displayName, setDisplayName] = useState('User');
   const [profileImage, setProfileImage] = useState(null);
   const [openMenus, setOpenMenus] = useState({});
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
 
   /* Fetch profile — unchanged */
   useEffect(() => {
@@ -186,10 +188,18 @@ export default function Sidebar({
 
   const profilePath = `/${role.toLowerCase()}/profile`;
 
-  const handleLogout = () => {
-    localStorage.removeItem('token');
-    localStorage.removeItem('user');
-    navigate('/');
+  /* Logout: server par refresh token revoke karo, phir local session clear.
+     authService.logout() error aane par bhi localStorage clear kar deta hai. */
+  const handleLogout = async () => {
+    if (isLoggingOut) return;
+
+    setIsLoggingOut(true);
+    try {
+      await authService.logout();
+    } finally {
+      setIsLoggingOut(false);
+      navigate('/', { replace: true });
+    }
   };
 
   const toggleMenu = (menuName) =>
@@ -600,13 +610,14 @@ export default function Sidebar({
           <motion.button
             whileTap={{ scale: 0.98 }}
             onClick={handleLogout}
-            className="group flex w-full items-center gap-3 rounded-xl border border-transparent px-3.5 py-3 text-xs font-semibold text-[#9992AE] transition-all duration-200 hover:border-rose-200/60 hover:bg-rose-50/70 hover:text-[#D9536D]"
+            disabled={isLoggingOut}
+            className="group flex w-full items-center gap-3 rounded-xl border border-transparent px-3.5 py-3 text-xs font-semibold text-[#9992AE] transition-all duration-200 hover:border-rose-200/60 hover:bg-rose-50/70 hover:text-[#D9536D] disabled:cursor-not-allowed disabled:opacity-60"
           >
             <LogOut
               size={17}
               className="transition-transform duration-300 group-hover:-translate-x-1 group-hover:rotate-[-8deg]"
             />
-            <span>Logout</span>
+            <span>{isLoggingOut ? 'Logging out...' : 'Logout'}</span>
           </motion.button>
         </div>
       </motion.aside>

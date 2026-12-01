@@ -85,8 +85,7 @@ export const useUpcomingLiveClasses = () => {
         });
 
       } catch (err) {
-        if (err.name === "AbortError") return;
-
+if (signal?.aborted) return;
         setClasses([]);
         setError(
           err.message || "Unable to load upcoming live classes."

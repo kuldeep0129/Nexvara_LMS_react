@@ -40,6 +40,9 @@ export const useStudentBatches = (initialParams = {}) => {
         courseName: batch.courseName ?? batch.CourseName,
         startDate: batch.startDate ?? batch.StartDate,
         endDate: batch.endDate ?? batch.EndDate,
+          // Next Class Details
+  nextClassDate: batch.nextClassDate ?? batch.NextClassDate ?? null,
+  nextClassTime: batch.nextClassTime ?? batch.NextClassTime ?? null,
         progressPercentage: batch.progressPercentage ?? batch.ProgressPercentage ?? 0,
         status: batch.status ?? batch.Status ?? "Active",
         action: batch.action ?? batch.Action ?? "Enter",

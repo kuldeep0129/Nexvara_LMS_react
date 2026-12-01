@@ -1,43 +1,76 @@
-const API_BASE = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/+$/, '');
-const getToken = () => localStorage.getItem('token');
 
-const getHeaders = () => {
-  const token = getToken();
-  return {
-    Accept: 'application/json',
-    ...(token ? { Authorization: `Bearer ${token}` } : {}),
-  };
+import api from "../../../src/services/api";
+
+// ==========================================
+// ERROR HANDLING
+// ==========================================
+const getErrorMessage = (error, fallbackMessage) => {
+  const data = error.response?.data;
+
+  if (data?.errors) {
+    return Object.entries(data.errors)
+      .map(([field, messages]) => {
+        return `${field}: ${
+          Array.isArray(messages) ? messages.join(", ") : messages
+        }`;
+      })
+      .join(" | ");
+  }
+
+  return (
+    data?.message ||
+    data?.title ||
+    error.message ||
+    fallbackMessage
+  );
 };
 
+// ==========================================
+// CREATE STUDENT FORMDATA
+// ==========================================
 const createStudentFormData = (id, formData = {}) => {
   const data = new FormData();
-  
-  if (id) data.append('Id', String(id)); 
-  if (formData.profileImage instanceof File) data.append('ProfileImage', formData.profileImage);
 
-  // FIX: Backend String expect kar raha hai, isliye '0', '1', '2' ko "Male", "Female" mein convert karo
+  // Student ID
+  if (id) {
+    data.append("Id", String(id));
+  }
+
+  // Profile Image
+  if (formData.profileImage instanceof File) {
+    data.append("ProfileImage", formData.profileImage);
+  }
+
+  // Gender Mapping
   let genderValue = formData.gender;
-  if (genderValue === '0' || genderValue === 'Male') genderValue = 'Male';
-  else if (genderValue === '1' || genderValue === 'Female') genderValue = 'Female';
-  else if (genderValue === '2' || genderValue === 'Other') genderValue = 'Other';
 
+  if (genderValue === "0" || genderValue === "Male") {
+    genderValue = "Male";
+  } else if (genderValue === "1" || genderValue === "Female") {
+    genderValue = "Female";
+  } else if (genderValue === "2" || genderValue === "Other") {
+    genderValue = "Other";
+  }
+
+  // Date of Birth
   let dobValue = formData.dateOfBirth;
+
   if (dobValue && dobValue.length === 10) {
     dobValue = new Date(dobValue).toISOString();
   }
 
-  // Sirf WAHI fields jo Backend DTO accept karta hai
+  // Backend DTO Fields
   const fields = {
     Gender: genderValue,
     DateOfBirth: dobValue,
     Qualification: formData.qualification,
-    collegename: formData.collegeName, 
+    collegename: formData.collegeName,
     Address: formData.address,
     Passingyear: formData.passingYear,
   };
 
   Object.entries(fields).forEach(([key, value]) => {
-    if (value !== undefined && value !== null && value !== '') {
+    if (value !== undefined && value !== null && value !== "") {
       data.append(key, String(value));
     }
   });
@@ -45,50 +78,96 @@ const createStudentFormData = (id, formData = {}) => {
   return data;
 };
 
+// ==========================================
+// STUDENT SERVICE
+// ==========================================
 export const studentService = {
+
+  // 1. Get Students List
   getStudentsList: async (pageNumber = 1, pageSize = 10) => {
-    const response = await fetch(`${API_BASE}/Account/Get-List-StudentProfile?PageNumber=${pageNumber}&PageSize=${pageSize}`, { method: 'GET', headers: getHeaders() });
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(data.message || 'Failed to fetch students list.');
-    return data;
-  },
+    try {
+      const response = await api.get(
+        "/Account/Get-List-StudentProfile",
+        {
+          params: {
+            PageNumber: pageNumber,
+            PageSize: pageSize,
+          },
+        }
+      );
 
-  getStudentById: async (id) => {
-    if (!id) throw new Error('Student ID is missing for GET request.');
-    const response = await fetch(`${API_BASE}/Account/Get-ById-StudentProfile?Id=${encodeURIComponent(id)}`, { method: 'GET', headers: getHeaders() });
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(data.message || data.title || 'Failed to fetch student details.');
-    return data;
-  },
-
-  updateStudent: async (id, formData = {}) => {
-    if (!id) throw new Error('Student ID is missing for UPDATE request.');
-    const data = createStudentFormData(id, formData);
-    
-    const response = await fetch(`${API_BASE}/Account/Update-Student-Profile`, {
-      method: 'POST', headers: getHeaders(), body: data,
-    });
-    
-    const resData = await response.json().catch(() => ({}));
-    
-    if (!response.ok) {
-      // Agar backend se validation error aaye, toh usko clearly screen par dikhane ke liye
-      let errorMessage = resData.message || resData.title || 'Failed to update student.';
-      if (resData.errors) {
-        errorMessage = Object.entries(resData.errors).map(([field, msgs]) => `${field}: ${msgs.join(', ')}`).join(' | ');
-      }
-      throw new Error(errorMessage);
+      return response.data;
+    } catch (error) {
+      throw new Error(
+        getErrorMessage(error, "Failed to fetch students list.")
+      );
     }
-    return resData;
   },
 
+  // 2. Get Student By ID
+  getStudentById: async (id) => {
+    if (!id) {
+      throw new Error("Student ID is missing for GET request.");
+    }
+
+    try {
+      const response = await api.get(
+        "/Account/Get-ById-StudentProfile",
+        {
+          params: { Id: id },
+        }
+      );
+
+      return response.data;
+    } catch (error) {
+      throw new Error(
+        getErrorMessage(error, "Failed to fetch student details.")
+      );
+    }
+  },
+
+  // 3. Update Student
+  updateStudent: async (id, formData = {}) => {
+    if (!id) {
+      throw new Error("Student ID is missing for UPDATE request.");
+    }
+
+    const data = createStudentFormData(id, formData);
+
+    try {
+      const response = await api.post(
+        "/Account/Update-Student-Profile",
+        data
+      );
+
+      return response.data;
+    } catch (error) {
+      throw new Error(
+        getErrorMessage(error, "Failed to update student.")
+      );
+    }
+  },
+
+  // 4. Toggle Student Status
   toggleStudentStatus: async (id) => {
-    if (!id) throw new Error('Student ID is missing for TOGGLE request.');
-    const response = await fetch(`${API_BASE}/Account/Update-Status-Student-Profile?Id=${encodeURIComponent(id)}`, {
-      method: 'PUT', headers: getHeaders()
-    });
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(data.message || 'Failed to update status.');
-    return data;
-  }
+    if (!id) {
+      throw new Error("Student ID is missing for TOGGLE request.");
+    }
+
+    try {
+      const response = await api.put(
+        "/Account/Update-Status-Student-Profile",
+        null,
+        {
+          params: { Id: id },
+        }
+      );
+
+      return response.data;
+    } catch (error) {
+      throw new Error(
+        getErrorMessage(error, "Failed to update status.")
+      );
+    }
+  },
 };

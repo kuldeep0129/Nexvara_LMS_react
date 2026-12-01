@@ -1,70 +1,89 @@
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL;
+import api from "../../../../src/services/api";
 
-export const getStudentSchedule = async (dateTime, signal) => {
-  const token =
-    localStorage.getItem("accessToken") ||
-    localStorage.getItem("token");
+// ==========================================
+// ERROR HANDLING
+// ==========================================
+const getErrorMessage = (error, fallbackMessage) => {
+  const status = error.response?.status;
+  const data = error.response?.data;
 
-  if (!API_BASE_URL) {
-    throw new Error("API base URL is not configured.");
+  if (status === 401) {
+    return "Session expired. Please login again.";
   }
 
-  const baseUrl = API_BASE_URL.replace(/\/+$/, "");
-  const endpoint = baseUrl.endsWith("/api")
-    ? `${baseUrl}/Student/Get-List-Student-Schedule`
-    : `${baseUrl}/api/Student/Get-List-Student-Schedule`;
+  if (data?.errors) {
+    return Object.entries(data.errors)
+      .map(([field, messages]) => {
+        return `${field}: ${
+          Array.isArray(messages) ? messages.join(", ") : messages
+        }`;
+      })
+      .join(" | ");
+  }
 
-  const params = new URLSearchParams({
-    dateTime,
-  });
+  return (
+    data?.message ||
+    data?.Message ||
+    data?.title ||
+    error.message ||
+    fallbackMessage
+  );
+};
 
-  const response = await fetch(`${endpoint}?${params}`, {
-    method: "GET",
-    headers: {
-      "Content-Type": "application/json",
-      ...(token && {
-        Authorization: `Bearer ${token}`,
-      }),
-    },
-    signal,
-  });
+// ==========================================
+// RESPONSE UNWRAP
+// ==========================================
+const unwrap = (result) =>
+  result?.data ??
+  result?.Data ??
+  result?.result ??
+  result?.Result ??
+  result;
 
-  if (!response.ok) {
-    if (response.status === 401) {
-      throw new Error("Session expired. Please login again.");
+// ==========================================
+// GET STUDENT SCHEDULE
+// ==========================================
+export const getStudentSchedule = async (dateTime, signal) => {
+  if (!dateTime) {
+    throw new Error("Date time is required.");
+  }
+
+  try {
+    const response = await api.get(
+      "/Student/Get-List-Student-Schedule",
+      {
+        params: { dateTime },
+        signal,
+      }
+    );
+
+    const result = response.data;
+
+    if (
+      result?.success === false ||
+      result?.Success === false
+    ) {
+      throw new Error(
+        result?.message ||
+        result?.Message ||
+        "Failed to load schedule."
+      );
     }
 
-    const error = await response.json().catch(() => null);
+    // Supports both wrapped and direct list responses.
+    const sessions = unwrap(result);
 
+    if (!Array.isArray(sessions)) {
+      throw new Error(
+        "Invalid schedule response from server."
+      );
+    }
+
+    return sessions;
+  } catch (error) {
     throw new Error(
-      error?.message ||
-      error?.Message ||
-      `Unable to load schedule (${response.status})`
+      getErrorMessage(error, "Unable to load schedule.")
     );
   }
-
-  const result = await response.json();
-
-  if (result.success === false || result.Success === false) {
-    throw new Error(
-      result.message ||
-      result.Message ||
-      "Failed to load schedule."
-    );
-  }
-
-  // Supports both wrapped and direct list responses.
-  const sessions =
-    result.data ??
-    result.Data ??
-    result.result ??
-    result.Result ??
-    result;
-
-  if (!Array.isArray(sessions)) {
-    throw new Error("Invalid schedule response from server.");
-  }
-
-  return sessions;
 };

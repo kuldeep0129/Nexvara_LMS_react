@@ -1,21 +1,36 @@
-const API_BASE = (
-  import.meta.env.VITE_API_BASE_URL || "https://localhost:7081/api"
-).replace(/\/+$/, "");
 
-const getHeaders = () => {
-  const token = localStorage.getItem("token");
+import api from "../../../../src/services/api";
 
-  return {
-    Accept: "application/json",
-    ...(token ? { Authorization: `Bearer ${token}` } : {}),
-  };
+// ==========================================
+// ERROR HANDLING
+// ==========================================
+const getErrorMessage = (error, fallbackMessage) => {
+  const data = error.response?.data;
+
+  if (data?.errors) {
+    return Object.entries(data.errors)
+      .map(([field, messages]) => {
+        return `${field}: ${
+          Array.isArray(messages) ? messages.join(", ") : messages
+        }`;
+      })
+      .join(" | ");
+  }
+
+  return (
+    data?.message ||
+    data?.Message ||
+    data?.title ||
+    error.message ||
+    fallbackMessage
+  );
 };
 
-const readResponse = async (response, fallbackMessage) => {
-  const result = await response.json().catch(() => ({}));
-
+// ==========================================
+// RESPONSE VALIDATION
+// ==========================================
+const validateResponse = (result, fallbackMessage) => {
   if (
-    !response.ok ||
     result?.success === false ||
     result?.Success === false
   ) {
@@ -29,127 +44,204 @@ const readResponse = async (response, fallbackMessage) => {
   return result;
 };
 
+// ==========================================
+// STUDENT SERVICE
+// ==========================================
 export const studentService = {
+
+  // 1. Get Enrolled Batches
   getEnrolledBatches: async ({
     pageNumber = 1,
     pageSize = 10,
     search = "",
     status = "",
     sortBy = "Progress",
-  }) => {
-    const params = new URLSearchParams({
-      PageNumber: String(pageNumber),
-      PageSize: String(pageSize),
-    });
+  } = {}) => {
+    try {
+      const params = {
+        PageNumber: pageNumber,
+        PageSize: pageSize,
+      };
 
-    if (search) params.append("Search", search);
-    if (status) params.append("Status", status);
-    if (sortBy) params.append("SortBy", sortBy);
+      if (search) params.Search = search;
+      if (status) params.Status = status;
+      if (sortBy) params.SortBy = sortBy;
 
-    const response = await fetch(
-      `${API_BASE}/Student/Get-List-Enrolled-Batches?${params.toString()}`,
-      {
-        method: "GET",
-        headers: getHeaders(),
-      }
-    );
+      const response = await api.get(
+        "/Student/Get-List-Enrolled-Batches",
+        { params }
+      );
 
-    return readResponse(response, "Failed to fetch enrolled batches.");
+      return validateResponse(
+        response.data,
+        "Failed to fetch enrolled batches."
+      );
+    } catch (error) {
+      throw new Error(
+        getErrorMessage(error, "Failed to fetch enrolled batches.")
+      );
+    }
   },
 
-  // Continue Learning
+  // 2. Continue Learning
   getContinueLearning: async () => {
-    const response = await fetch(
-      `${API_BASE}/Student/Get-Continue-Learning`,
-      {
-        method: "GET",
-        headers: getHeaders(),
-      }
-    );
+    try {
+      const response = await api.get(
+        "/Student/Get-Continue-Learning"
+      );
 
-    return readResponse(
-      response,
-      "Failed to fetch continue learning data."
-    );
+      return validateResponse(
+        response.data,
+        "Failed to fetch continue learning data."
+      );
+    } catch (error) {
+      throw new Error(
+        getErrorMessage(
+          error,
+          "Failed to fetch continue learning data."
+        )
+      );
+    }
   },
-    getUpcomingLiveClasses: async ({
+
+  // 3. Get Upcoming Live Classes
+  getUpcomingLiveClasses: async ({
     pageNumber = 1,
     pageSize = 10,
     signal,
   } = {}) => {
-    const params = new URLSearchParams({
-      PageNumber: String(pageNumber),
-      PageSize: String(pageSize),
-    });
+    try {
+      const response = await api.get(
+        "/LiveClass/Get-Student-Upcoming-LiveClasses",
+        {
+          params: {
+            PageNumber: pageNumber,
+            PageSize: pageSize,
+          },
+          signal,
+        }
+      );
 
-    const response = await fetch(
-      `${API_BASE}/LiveClass/Get-Student-Upcoming-LiveClasses?${params.toString()}`,
-      {
-        method: "GET",
-        headers: getHeaders(),
-        signal,
-      }
-    );
-
-    return readResponse(
-      response,
-      "Failed to fetch upcoming live classes."
-    );
+      return validateResponse(
+        response.data,
+        "Failed to fetch upcoming live classes."
+      );
+    } catch (error) {
+      throw new Error(
+        getErrorMessage(
+          error,
+          "Failed to fetch upcoming live classes."
+        )
+      );
+    }
   },
-   // Logged-in student's class attendance history.
-  // StudentId is intentionally not sent from the frontend; backend reads it from JWT.
+
+  // 4. Get My Class Attendance
+  // StudentId backend JWT claim se read karega.
   getMyClassAttendance: async ({
     pageNumber = 1,
     pageSize = 100,
     signal,
   } = {}) => {
-    const params = new URLSearchParams({
-      PageNumber: String(pageNumber),
-      PageSize: String(pageSize),
-    });
+    try {
+      const response = await api.get(
+        "/Student/Get-Student-My-Class-Attendance",
+        {
+          params: {
+            PageNumber: pageNumber,
+            PageSize: pageSize,
+          },
+          signal,
+        }
+      );
 
-    const response = await fetch(
-      `${API_BASE}/Student/Get-Student-My-Class-Attendance?${params.toString()}`,
-      {
-        method: "GET",
-        headers: getHeaders(),
-        signal,
-      }
-    );
-
-    return readResponse(
-      response,
-      "Failed to fetch your attendance history."
-    );
+      return validateResponse(
+        response.data,
+        "Failed to fetch your attendance history."
+      );
+    } catch (error) {
+      throw new Error(
+        getErrorMessage(
+          error,
+          "Failed to fetch your attendance history."
+        )
+      );
+    }
   },
-    // Student ID is intentionally not sent. Backend reads it from the JWT claim.
+
+  // 5. Get My Certificates
+  // StudentId backend JWT claim se read karega.
   getMyCertificates: async ({ signal } = {}) => {
-    const response = await fetch(`${API_BASE}/Student/Get-My-Certificates`, {
-      method: "GET",
-      headers: getHeaders(),
-      signal,
-    });
-    return readResponse(response, "Failed to fetch your certificates.");
+    try {
+      const response = await api.get(
+        "/Student/Get-My-Certificates",
+        { signal }
+      );
+
+      return validateResponse(
+        response.data,
+        "Failed to fetch your certificates."
+      );
+    } catch (error) {
+      throw new Error(
+        getErrorMessage(
+          error,
+          "Failed to fetch your certificates."
+        )
+      );
+    }
   },
 
-  // Public verification endpoint. It does not require the student's JWT.
+  // 6. Verify Certificate
+  // Public endpoint - authentication disabled.
   verifyCertificate: async (verificationCode) => {
-    const response = await fetch(
-      `${API_BASE}/Certificate/Verify/${encodeURIComponent(verificationCode)}`,
-      { method: "GET", headers: { Accept: "application/json" } }
-    );
-    return readResponse(response, "Certificate verification failed.");
-  },
-    getMyPayments: async ({ signal } = {}) => {
-    const response = await fetch(
-      `${API_BASE}/Student/Get-Studnet-My-Payment`,
-      {
-        method: "GET",
-        headers: getHeaders(),
-        signal,
-      }
-    );
+    if (!verificationCode) {
+      throw new Error("Verification code is required.");
+    }
 
-    return readResponse(response, "Failed to fetch your payment history.");
+    try {
+      const response = await api.get(
+        `/Certificate/Verify/${encodeURIComponent(verificationCode)}`,
+        {
+          headers: {
+            Authorization: undefined,
+          },
+        }
+      );
+
+      return validateResponse(
+        response.data,
+        "Certificate verification failed."
+      );
+    } catch (error) {
+      throw new Error(
+        getErrorMessage(
+          error,
+          "Certificate verification failed."
+        )
+      );
+    }
+  },
+
+  // 7. Get My Payments
+  getMyPayments: async ({ signal } = {}) => {
+    try {
+      const response = await api.get(
+        "/Student/Get-Studnet-My-Payment",
+        { signal }
+      );
+
+      return validateResponse(
+        response.data,
+        "Failed to fetch your payment history."
+      );
+    } catch (error) {
+      throw new Error(
+        getErrorMessage(
+          error,
+          "Failed to fetch your payment history."
+        )
+      );
+    }
   },
 };

@@ -27,8 +27,7 @@ export const useStudentSchedule = () => {
 
       setSessions(data);
     } catch (err) {
-      if (err.name === "AbortError") return;
-
+if (signal?.aborted) return;
       setSessions([]);
       setError(err.message || "Something went wrong.");
     } finally {

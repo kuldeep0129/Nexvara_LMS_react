@@ -105,10 +105,10 @@ export default function ViewCourseModal({ courseId, onClose }) {
                 <p className="text-sm text-gray-600 bg-gray-50 p-4 rounded-xl border border-gray-100">{course.summary}</p>
               </div>
               
-              <div>
+              {/* <div>
                 <h3 className="font-bold text-gray-800 mb-2">Description</h3>
                 <p className="text-sm text-gray-600 leading-relaxed whitespace-pre-wrap">{course.description}</p>
-              </div>
+              </div> */}
 
               <div className="grid md:grid-cols-2 gap-6">
                 <div>

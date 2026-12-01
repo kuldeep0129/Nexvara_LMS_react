@@ -198,10 +198,10 @@ export default function EditCourseModal({ courseId, onClose, onSuccess }) {
                       <label className="text-sm font-semibold text-gray-700 mb-1 block">Summary *</label>
                       <input type="text" name="summary" value={formData.summary} onChange={handleChange} required className="w-full px-4 py-2.5 border border-gray-200 rounded-xl focus:border-[#7c3aed] outline-none text-sm" />
                     </div>
-                    <div className="md:col-span-2">
+                    {/* <div className="md:col-span-2">
                       <label className="text-sm font-semibold text-gray-700 mb-1 block">Description *</label>
                       <textarea name="description" value={formData.description} onChange={handleChange} required rows="3" className="w-full px-4 py-2.5 border border-gray-200 rounded-xl focus:border-[#7c3aed] outline-none text-sm"></textarea>
-                    </div>
+                    </div> */}
                   </div>
                 </motion.div>
 

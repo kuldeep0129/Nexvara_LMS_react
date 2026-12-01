@@ -1,40 +1,4 @@
-const API_BASE = (import.meta.env.VITE_API_BASE_URL || "").replace(
-  /\/+$/,
-  ""
-);
-
-// Get authentication token
-const getToken = () => {
-  return localStorage.getItem("token");
-};
-
-// Common request headers
-const getHeaders = () => {
-  const token = getToken();
-
-  return {
-    Accept: "application/json",
-    ...(token ? { Authorization: `Bearer ${token}` } : {}),
-  };
-};
-
-// Safely parse API response
-const parseResponse = async (response) => {
-  const text = await response.text();
-
-  if (!text) {
-    return {};
-  }
-
-  try {
-    return JSON.parse(text);
-  } catch {
-    return {
-      message: text,
-    };
-  }
-};
-
+import api from "../../../src/services/api";
 // Read camelCase and PascalCase API properties
 const getValue = (data, ...keys) => {
   if (!data || typeof data !== "object") {
@@ -50,35 +14,40 @@ const getValue = (data, ...keys) => {
   return undefined;
 };
 
-// Validate HTTP and API-level responses
-const validateResponse = (response, data, fallbackMessage) => {
+// Validate API-level responses
+const validateResponse = (data, fallbackMessage) => {
   const success = getValue(data, "success", "Success");
   const message = getValue(data, "message", "Message");
 
-  if (!response.ok) {
+  if (success === false) {
     throw new Error(
       message ||
-        getValue(data, "title", "Title") ||
-        `${fallbackMessage} (HTTP ${response.status})`
+      getValue(data, "title", "Title") ||
+      fallbackMessage
     );
-  }
-
-  if (success === false) {
-    throw new Error(message || fallbackMessage);
   }
 
   return data;
 };
 
+// Handle Axios errors
+const handleApiError = (error, fallbackMessage) => {
+  const data = error.response?.data;
+
+  const message =
+    getValue(data, "message", "Message") ||
+    getValue(data, "title", "Title") ||
+    error.message ||
+    fallbackMessage;
+
+  throw new Error(message);
+};
+
 export const exploreCourseService = {
   /**
-   * Get batches/courses for the Explore Courses page.
+   * Get batches/courses for Explore Courses page.
    */
   getExploreCourses: async (filters = {}) => {
-    if (!API_BASE) {
-      throw new Error("API base URL is not configured.");
-    }
-
     const {
       search = "",
       priceType = "",
@@ -90,47 +59,44 @@ export const exploreCourseService = {
       pageSize = 6,
     } = filters;
 
-    const params = new URLSearchParams();
+    const params = {};
 
-    if (search.trim()) params.set("Search", search.trim());
-    if (priceType) params.set("PriceType", priceType);
-    if (enrollmentStatus) params.set("EnrollmentStatus", enrollmentStatus);
-    if (level !== "" && level !== null && level !== undefined)
-      params.set("Level", String(level));
-    if (mode) params.set("Mode", mode);
-    if (sortBy) params.set("SortBy", sortBy);
+    if (search.trim()) params.Search = search.trim();
+    if (priceType) params.PriceType = priceType;
+    if (enrollmentStatus) params.EnrollmentStatus = enrollmentStatus;
 
-    params.set("PageNumber", String(Math.max(1, Number(pageNumber) || 1)));
-    params.set("PageSize", String(Math.max(1, Number(pageSize) || 6)));
+    if (level !== "" && level !== null && level !== undefined) {
+      params.Level = String(level);
+    }
 
-    const response = await fetch(
-      `${API_BASE}/Student/Get-List-Explore-Course?${params.toString()}`,
-      {
-        method: "GET",
-        headers: getHeaders(),
-      }
-    );
+    if (mode) params.Mode = mode;
+    if (sortBy) params.SortBy = sortBy;
 
-    const data = await parseResponse(response);
+    params.PageNumber = Math.max(1, Number(pageNumber) || 1);
+    params.PageSize = Math.max(1, Number(pageSize) || 6);
 
-    return validateResponse(response, data, "Failed to fetch courses.");
+    try {
+      const response = await api.get(
+        "/Student/Get-List-Explore-Course",
+        { params }
+      );
+
+      return validateResponse(
+        response.data,
+        "Failed to fetch courses."
+      );
+    } catch (error) {
+      handleApiError(error, "Failed to fetch courses.");
+    }
   },
 
   /**
-   * Enroll the logged-in student in a batch.
+   * Enroll logged-in student in a batch.
    *
-   * Backend returns:
-   * - Free course: enrollment data only.
-   * - Paid course: enrollment + Razorpay order (razorpayOrderId, razorpayKeyId,
-   *   amount, currency, paymentId).
-   *
-   * Payment verification must be handled by a separate backend endpoint.
+   * Free course: enrollment data only.
+   * Paid course: enrollment + Razorpay order details.
    */
   enrollInBatch: async (batchId, courseId) => {
-    if (!API_BASE) {
-      throw new Error("API base URL is not configured.");
-    }
-
     const parsedBatchId = Number(batchId);
     const parsedCourseId = Number(courseId);
 
@@ -142,54 +108,51 @@ export const exploreCourseService = {
       throw new Error("Invalid course ID.");
     }
 
-    const token = getToken();
+    const token =
+      localStorage.getItem("accessToken") ||
+      localStorage.getItem("token");
 
     if (!token) {
       throw new Error("Please log in before enrolling in a batch.");
     }
 
-    const response = await fetch(
-      `${API_BASE}/Student/Create-StudentEnrollment`,
-      {
-        method: "POST",
-        headers: {
-          ...getHeaders(),
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
+    try {
+      const response = await api.post(
+        "/Student/Create-StudentEnrollment",
+        {
           batchId: parsedBatchId,
           courseId: parsedCourseId,
-        }),
-      }
-    );
+        }
+      );
 
-    const data = await parseResponse(response);
-
-    return validateResponse(response, data, "Failed to enroll in batch.");
+      return validateResponse(
+        response.data,
+        "Failed to enroll in batch."
+      );
+    } catch (error) {
+      handleApiError(error, "Failed to enroll in batch.");
+    }
   },
 
   /**
-   * Verify Razorpay payment signature (recommended — backend endpoint needed).
+   * Verify Razorpay payment signature.
    *
-   * Expected backend endpoint: POST /Payment/Verify
+   * Existing endpoint: POST /Student/Verify
    */
   verifyPayment: async (payload) => {
-    if (!API_BASE) {
-      throw new Error("API base URL is not configured.");
+    try {
+      const response = await api.post(
+        "/Student/Verify",
+        payload
+      );
+
+      return validateResponse(
+        response.data,
+        "Payment verification failed."
+      );
+    } catch (error) {
+      handleApiError(error, "Payment verification failed.");
     }
-
-    const response = await fetch(`${API_BASE}/Student/Verify`, {
-      method: "POST",
-      headers: {
-        ...getHeaders(),
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify(payload),
-    });
-
-    const data = await parseResponse(response);
-
-    return validateResponse(response, data, "Payment verification failed.");
   },
 };
 

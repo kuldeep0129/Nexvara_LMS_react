@@ -83,8 +83,7 @@ export const useStudentAttendance = (pageSize = 100) => {
         Math.max(1, Number(read(payload, "totalPages", "TotalPages", 1)) || 1)
       );
     } catch (err) {
-      if (err.name === "AbortError") return;
-      setRecords([]);
+if (signal?.aborted) return;      setRecords([]);
       setTotalCount(0);
       setTotalPages(1);
       setError(err.message || "Unable to load attendance records.");

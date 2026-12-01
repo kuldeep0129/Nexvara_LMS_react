@@ -47,7 +47,33 @@ const getBatchTime = (batch) => {
   if (!startTime || !endTime) return "Not scheduled";
   return `${formatTime(startTime)} - ${formatTime(endTime)}`;
 };
+// Format Next Class Date
+const getNextClassDate = (batch) => {
+  const date = getValue(batch, "NextClassDate", "nextClassDate");
 
+  if (!date) return "No upcoming class";
+
+  const parsedDate = new Date(date);
+
+  if (isNaN(parsedDate.getTime())) return "N/A";
+
+  return parsedDate.toLocaleDateString("en-IN", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  });
+};
+
+// Format Next Class Time
+const getNextClassTime = (batch) => {
+  const time = getValue(batch, "NextClassTime", "nextClassTime");
+
+  if (!time || time === "00:00:00") {
+    return "Not scheduled";
+  }
+
+  return formatTime(time);
+};
 const getScheduleDays = (batch) => {
   const days = getValue(batch, "ScheduleDays", "scheduleDays", []);
   return Array.isArray(days) && days.length ? days.join(", ") : "Not scheduled";
@@ -298,22 +324,40 @@ export default function StudentBatches() {
                             {formatDateStr(startDate)} <span className="text-slate-400 mx-1">→</span> {formatDateStr(endDate)}
                           </span>
                         </div>
-                        
-                        {/* Schedule Days */}
-                        <div className="flex items-center gap-3 text-sm font-medium text-slate-700">
-                          <div className="p-1.5 bg-white rounded-lg shadow-sm text-slate-400">
-                            <Calendar size={15} />
-                          </div>
-                          <span className="truncate">{getScheduleDays(batch)}</span>
-                        </div>
+                        {/* Next Class Date */}
+<div className="flex items-center gap-3 text-sm font-medium text-slate-700">
+  <div className="p-1.5 bg-white rounded-lg shadow-sm text-[#7c3aed]">
+    <Calendar size={15} />
+  </div>
 
-                        {/* Batch Time */}
-                        <div className="flex items-center gap-3 text-sm font-medium text-slate-700">
-                          <div className="p-1.5 bg-white rounded-lg shadow-sm text-slate-400">
-                            <Clock size={15} />
-                          </div>
-                          <span>{getBatchTime(batch)}</span>
-                        </div>
+  <div className="flex flex-col">
+    <span className="text-[10px] uppercase tracking-wide text-slate-400 font-bold">
+      Next Class
+    </span>
+    <span className="truncate">
+      {getNextClassDate(batch)}
+    </span>
+  </div>
+</div>
+
+{/* Next Class Time */}
+<div className="flex items-center gap-3 text-sm font-medium text-slate-700">
+  <div className="p-1.5 bg-white rounded-lg shadow-sm text-slate-400">
+    <Clock size={15} />
+  </div>
+
+  <div className="flex flex-col">
+    <span className="text-[10px] uppercase tracking-wide text-slate-400 font-bold">
+      Class Timing
+    </span>
+    <span>
+      {getNextClassTime(batch)}
+    </span>
+  </div>
+</div>
+                       
+
+                        
                       </div>
 
                       {/* Progress Bar */}

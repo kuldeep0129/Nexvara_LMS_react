@@ -1,39 +1,44 @@
 
-const API_BASE_URL =
-  import.meta.env.VITE_API_BASE_URL || "https://localhost:7081/api";
+import api from "../../../../src/services/api";
 
-const getHeaders = () => {
-  const token =
-    localStorage.getItem("accessToken") ||
-    localStorage.getItem("token");
+// ==========================================
+// ERROR HANDLING
+// ==========================================
+const getErrorMessage = (error, fallbackMessage) => {
+  const status = error.response?.status;
+  const data = error.response?.data;
 
-  return {
-    Accept: "application/json",
-    ...(token && {
-      Authorization: `Bearer ${token}`,
-    }),
-  };
-};
-
-const readResponse = async (response) => {
-  const result = await response.json().catch(() => ({}));
-
-  if (!response.ok) {
-    if (response.status === 401) {
-      throw new Error("Session expired. Please login again.");
-    }
-
-    if (response.status === 403) {
-      throw new Error("You are not authorized to access this dashboard.");
-    }
-
-    throw new Error(
-      result?.message ||
-      result?.Message ||
-      `Unable to load dashboard (${response.status}).`
-    );
+  if (status === 401) {
+    return "Session expired. Please login again.";
   }
 
+  if (status === 403) {
+    return "You are not authorized to access this dashboard.";
+  }
+
+  if (data?.errors) {
+    return Object.entries(data.errors)
+      .map(([field, messages]) => {
+        return `${field}: ${
+          Array.isArray(messages) ? messages.join(", ") : messages
+        }`;
+      })
+      .join(" | ");
+  }
+
+  return (
+    data?.message ||
+    data?.Message ||
+    data?.title ||
+    error.message ||
+    fallbackMessage
+  );
+};
+
+// ==========================================
+// RESPONSE VALIDATION
+// ==========================================
+const validateResponse = (result) => {
   if (
     result?.success === false ||
     result?.Success === false
@@ -48,22 +53,30 @@ const readResponse = async (response) => {
   return result;
 };
 
+// ==========================================
+// GET STUDENT DASHBOARD
+// ==========================================
 const getStudentDashboard = async (signal) => {
-  const baseUrl = API_BASE_URL.replace(/\/+$/, "");
+  try {
+    const response = await api.get(
+      "/Student/Get-Student-Dashboard",
+      { signal }
+    );
 
-  const endpoint = baseUrl.endsWith("/api")
-    ? `${baseUrl}/Student/Get-Student-Dashboard`
-    : `${baseUrl}/api/Student/Get-Student-Dashboard`;
-
-  const response = await fetch(endpoint, {
-    method: "GET",
-    headers: getHeaders(),
-    signal,
-  });
-
-  return readResponse(response);
+    return validateResponse(response.data);
+  } catch (error) {
+    throw new Error(
+      getErrorMessage(
+        error,
+        "Unable to load dashboard."
+      )
+    );
+  }
 };
 
+// ==========================================
+// STUDENT DASHBOARD SERVICE
+// ==========================================
 export const studentDashboardService = {
   getStudentDashboard,
 };

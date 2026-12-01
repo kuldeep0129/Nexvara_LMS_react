@@ -1,22 +1,36 @@
 
-const API_BASE = (
-  import.meta.env.VITE_API_BASE_URL || "https://localhost:7081/api"
-).replace(/\/+$/, "");
+import api from "../../../../src/services/api";
 
-const getHeaders = () => {
-  const token = localStorage.getItem("token");
+// ==========================================
+// ERROR HANDLING
+// ==========================================
+const getErrorMessage = (error, fallbackMessage) => {
+  const data = error.response?.data;
 
-  return {
-    Accept: "application/json",
-    ...(token ? { Authorization: `Bearer ${token}` } : {}),
-  };
+  if (data?.errors) {
+    return Object.entries(data.errors)
+      .map(([field, messages]) => {
+        return `${field}: ${
+          Array.isArray(messages) ? messages.join(", ") : messages
+        }`;
+      })
+      .join(" | ");
+  }
+
+  return (
+    data?.message ||
+    data?.Message ||
+    data?.title ||
+    error.message ||
+    fallbackMessage
+  );
 };
 
-const readResponse = async (response, fallbackMessage) => {
-  const result = await response.json().catch(() => ({}));
-
+// ==========================================
+// RESPONSE VALIDATION
+// ==========================================
+const validateResponse = (result, fallbackMessage) => {
   if (
-    !response.ok ||
     result?.success === false ||
     result?.Success === false
   ) {
@@ -30,18 +44,29 @@ const readResponse = async (response, fallbackMessage) => {
   return result;
 };
 
+// ==========================================
+// STUDENT STUDY MATERIAL SERVICE
+// ==========================================
 export const studentStudyMaterialService = {
+
+  // Get Study Materials
   getStudyMaterials: async () => {
-    const url = `${API_BASE}/Course/Get-List-Study-Material`;
+    try {
+      const response = await api.get(
+        "/Course/Get-List-Study-Material"
+      );
 
-    const response = await fetch(url, {
-      method: "GET",
-      headers: getHeaders(),
-    });
-
-    return readResponse(
-      response,
-      "Failed to fetch study materials."
-    );
+      return validateResponse(
+        response.data,
+        "Failed to fetch study materials."
+      );
+    } catch (error) {
+      throw new Error(
+        getErrorMessage(
+          error,
+          "Failed to fetch study materials."
+        )
+      );
+    }
   },
 };

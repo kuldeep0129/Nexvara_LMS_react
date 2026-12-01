@@ -1,142 +1,161 @@
-const API_BASE = (import.meta.env.VITE_API_BASE_URL || 'https://localhost:7081/api').replace(/\/+$/, '');
-const getToken = () => localStorage.getItem('token');
+import api from "../../../src/services/api";
 
-const getHeaders = () => {
-  const token = getToken();
-  return {
-    'Accept': 'application/json',
-    'Content-Type': 'application/json', // POST requests ke liye zaroori hai
-    ...(token ? { Authorization: `Bearer ${token}` } : {}),
-  };
+// const API_BASE = (import.meta.env.VITE_API_BASE_URL || 'https://localhost:7081/api').replace(/\/+$/, '');
+// const getToken = () => localStorage.getItem('token');
+
+// const getHeaders = () => {
+//   const token = getToken();
+//   return {
+//     'Accept': 'application/json',
+//     'Content-Type': 'application/json', // POST requests ke liye zaroori hai
+//     ...(token ? { Authorization: `Bearer ${token}` } : {}),
+//   };
+// };
+
+const getErrorMessage = (error, fallback) => {
+  const data = error.response?.data;
+
+  if (data?.errors) {
+    return Object.entries(data.errors)
+      .map(([field, messages]) =>
+        `${field}: ${Array.isArray(messages) ? messages.join(", ") : messages}`
+      )
+      .join(" | ");
+  }
+
+  return data?.message || data?.title || error.message || fallback;
 };
+
 
 export const batchService = {
   // 1. Get All Batches
-  getBatchesList: async (pageNumber = 1, pageSize = 10) => {
-    const url = `${API_BASE}/Batch/Get-List-Batch?PageNumber=${pageNumber}&PageSize=${pageSize}`;
-    const response = await fetch(url, {
-      method: 'GET',
-      headers: getHeaders(),
-    });
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(data.message || 'Failed to fetch batches.');
-    return data;
+ getBatchesList: async (pageNumber = 1, pageSize = 10) => {
+    try {
+      const response = await api.get("/Batch/Get-List-Batch", {
+        params: {
+          PageNumber: pageNumber,
+          PageSize: pageSize,
+        },
+      });
+
+      return response.data;
+    } catch (error) {
+      throw new Error(
+        getErrorMessage(error, "Failed to fetch batches.")
+      );
+    }
   },
 
   // 2. Create New Batch
   createBatch: async (batchData) => {
-    const url = `${API_BASE}/Batch/Create-Batch`;
-    const response = await fetch(url, {
-      method: 'POST',
-      headers: getHeaders(),
-      body: JSON.stringify(batchData),
-    });
-    
-    const resData = await response.json().catch(() => ({}));
-    
-    if (!response.ok) {
-      let errorMessage = resData.message || resData.title || 'Failed to create batch.';
-      if (resData.errors) {
-        errorMessage = Object.entries(resData.errors).map(([field, msgs]) => `${field}: ${msgs.join(', ')}`).join(' | ');
-      }
-      throw new Error(errorMessage);
+    try {
+      const response = await api.post(
+        "/Batch/Create-Batch",
+        batchData
+      );
+
+      return response.data;
+    } catch (error) {
+      throw new Error(
+        getErrorMessage(error, "Failed to create batch.")
+      );
     }
-    return resData;
   },
 
-    getBatchById: async (id) => {
-    if (!id) throw new Error('Batch ID is missing.');
-    // Path structure exactly aapke swagger ke according
-    const url = `${API_BASE}/Batch/Get-ById-Batch/${id}`;
-    const response = await fetch(url, {
-      method: 'GET',
-      headers: getHeaders(),
-    });
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(data.message || 'Failed to fetch batch details.');
-    return data;
+
+getBatchById: async (id) => {
+    if (!id) throw new Error("Batch ID is missing.");
+
+    try {
+      const response = await api.get(
+        `/Batch/Get-ById-Batch/${id}`
+      );
+
+      return response.data;
+    } catch (error) {
+      throw new Error(
+        getErrorMessage(error, "Failed to fetch batch details.")
+      );
+    }
   },
+
+
     updateBatch: async (id, data) => {
-    if (!id) throw new Error('Batch ID is missing.');
-    
-    const url = `${API_BASE}/Batch/Update-Batch/${id}`; // Path parameter as per swagger
-    const response = await fetch(url, {
-      method: 'PUT',
-      headers: getHeaders(),
-      body: JSON.stringify(data),
-    });
-    
-    const resData = await response.json().catch(() => ({}));
-    
-    if (!response.ok) {
-      let errorMessage = resData.message || resData.title || 'Failed to update batch.';
-      if (resData.errors) {
-        errorMessage = Object.entries(resData.errors).map(([field, msgs]) => `${field}: ${msgs.join(', ')}`).join(' | ');
-      }
-      throw new Error(errorMessage);
+    if (!id) throw new Error("Batch ID is missing.");
+
+    try {
+      const response = await api.put(
+        `/Batch/Update-Batch/${id}`,
+        data
+      );
+
+      return response.data;
+    } catch (error) {
+      throw new Error(
+        getErrorMessage(error, "Failed to update batch.")
+      );
     }
-    return resData;
   },
-    deleteBatch: async (id) => {
-    if (!id) throw new Error('Batch ID is missing.');
-    const url = `${API_BASE}/Batch/Delete-Batch/${id}`;
-    
-    const response = await fetch(url, {
-      method: 'DELETE',
-      headers: getHeaders(),
-    });
-    
-    const resData = await response.json().catch(() => ({}));
-    
-    if (!response.ok) {
-      throw new Error(resData.message || 'Failed to delete/archive batch.');
+
+   deleteBatch: async (id) => {
+    if (!id) throw new Error("Batch ID is missing.");
+
+    try {
+      const response = await api.delete(
+        `/Batch/Delete-Batch/${id}`
+      );
+
+      return response.data;
+    } catch (error) {
+      throw new Error(
+        getErrorMessage(error, "Failed to delete/archive batch.")
+      );
     }
-    return resData;
   },
+
+
    togglePublishBatch: async (id, currentPublishStatus) => {
-    if (!id) throw new Error('Batch ID is missing.');
-    
-    // The backend likely expects a DTO. We send the opposite of the current status.
-    // Check your Swagger UI to confirm if the key is "isPublished" or "publish".
-    const payload = { 
-      isPublished: !currentPublishStatus 
+    if (!id) throw new Error("Batch ID is missing.");
+
+    const payload = {
+      isPublished: !currentPublishStatus,
     };
 
-    const url = `${API_BASE}/Batch/Update-BatchStatus/${id}/publish`;
-    const response = await fetch(url, {
-      method: 'PATCH',
-      headers: getHeaders(), // Make sure getHeaders includes 'Content-Type': 'application/json'
-      body: JSON.stringify(payload), // Send the body!
-    });
-    
-    const resData = await response.json().catch(() => ({}));
-    
-    if (!response.ok) {
-      throw new Error(resData.message || 'Failed to toggle publish status.');
-    }
-    return resData;
-  },
-   updateBatchStatus: async (id, statusValue) => {
-    if (!id) throw new Error('Batch ID is missing.');
-    
-    // Backend DTO format: mostly { status: 1 } ya direct number. 
-    // Agar backend reject kare, toh payload check karein.
-    const payload = { status: Number(statusValue) };
+    try {
+      const response = await api.patch(
+        `/Batch/Update-BatchStatus/${id}/publish`,
+        payload
+      );
 
-    const url = `${API_BASE}/Batch/Update-BatchStatus/${id}/status`;
-    const response = await fetch(url, {
-      method: 'PATCH',
-      headers: getHeaders(),
-      body: JSON.stringify(payload),
-    });
-    
-    const resData = await response.json().catch(() => ({}));
-    
-    if (!response.ok) {
-      throw new Error(resData.message || 'Failed to update batch status.');
+      return response.data;
+    } catch (error) {
+      throw new Error(
+        getErrorMessage(error, "Failed to toggle publish status.")
+      );
     }
-    return resData;
-  }
+  },
+
+
+    updateBatchStatus: async (id, statusValue) => {
+    if (!id) throw new Error("Batch ID is missing.");
+
+    const payload = {
+      status: Number(statusValue),
+    };
+
+    try {
+      const response = await api.patch(
+        `/Batch/Update-BatchStatus/${id}/status`,
+        payload
+      );
+
+      return response.data;
+    } catch (error) {
+      throw new Error(
+        getErrorMessage(error, "Failed to update batch status.")
+      );
+    }
+  },
   // ==========================================
   // Future APIs for actions (Uncomment when available)
   // ==========================================

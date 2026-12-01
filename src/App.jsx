@@ -3,6 +3,7 @@ import { Toaster } from 'sonner';
 
 import { AppProvider } from './ctx.jsx';
 import ScrollManager from './ScrollManager.jsx';
+import SessionGuard from './SessionGuard.jsx';
 import { GooFilter } from './ui/BlobButton.jsx';
 
 import PublicLayout from './layout/PublicLayout.jsx';
@@ -96,6 +97,7 @@ export default function App() {
         duration={4000}
       />
 
+      <ScrollManager />
       <ScrollManager />
       <GooFilter />
 

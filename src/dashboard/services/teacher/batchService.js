@@ -1,445 +1,671 @@
-const API_BASE = (
-  import.meta.env.VITE_API_BASE_URL || "https://localhost:7081/api"
-).replace(/\/+$/, "");
 
-const getHeaders = () => {
-  const token = localStorage.getItem("token");
+import api from "../../../../src/services/api";
 
-  return {
-    Accept: "application/json",
-    ...(token ? { Authorization: `Bearer ${token}` } : {}),
-  };
-};
+// ==========================================
+// ERROR HANDLING
+// ==========================================
+const getErrorMessage = (error, fallbackMessage) => {
+  const data = error.response?.data;
 
-const readResponse = async (response, fallbackMessage) => {
-  const result = await response.json().catch(() => ({}));
-
-  if (!response.ok) {
-    throw new Error(
-      result?.message ||
-      result?.Message ||
-      fallbackMessage
-    );
+  if (data?.errors) {
+    return Object.entries(data.errors)
+      .map(([field, messages]) => {
+        return `${field}: ${
+          Array.isArray(messages) ? messages.join(", ") : messages
+        }`;
+      })
+      .join(" | ");
   }
 
-  if (result?.success === false || result?.Success === false) {
-    throw new Error(
-      result?.message ||
-      result?.Message ||
-      fallbackMessage
-    );
-  }
-
-  return result;
-};
-
-const fetchMyBatches = async (status, pageNumber, pageSize) => {
-  const params = new URLSearchParams({
-    PageNumber: String(pageNumber),
-    PageSize: String(pageSize),
-    Status: status,
-  });
-
-  const response = await fetch(
-    `${API_BASE}/Teacher/Get-My-Active-Batches?${params}`,
-    {
-      method: "GET",
-      headers: getHeaders(),
-    }
+  return (
+    data?.message ||
+    data?.Message ||
+    data?.title ||
+    error.message ||
+    fallbackMessage
   );
-
-  return readResponse(response, `Failed to fetch ${status} batches.`);
 };
 
+// ==========================================
+// RESPONSE VALIDATION
+// ==========================================
+const validateResponse = (data, fallbackMessage) => {
+  if (data?.success === false || data?.Success === false) {
+    throw new Error(
+      data?.message ||
+      data?.Message ||
+      fallbackMessage
+    );
+  }
+
+  return data;
+};
+
+// ==========================================
+// FETCH TEACHER BATCHES
+// ==========================================
+const fetchMyBatches = async (status, pageNumber, pageSize) => {
+  try {
+    const response = await api.get(
+      "/Teacher/Get-My-Active-Batches",
+      {
+        params: {
+          PageNumber: pageNumber,
+          PageSize: pageSize,
+          Status: status,
+        },
+      }
+    );
+
+    return validateResponse(
+      response.data,
+      `Failed to fetch ${status} batches.`
+    );
+  } catch (error) {
+    throw new Error(
+      getErrorMessage(error, `Failed to fetch ${status} batches.`)
+    );
+  }
+};
+
+// ==========================================
+// BATCH SERVICE
+// ==========================================
 export const batchService = {
+
+  // 1. Get My Batches
   getMyBatches: (status = "Active", pageNumber = 1, pageSize = 10) =>
     fetchMyBatches(status, pageNumber, pageSize),
 
+  // 2. Get My Upcoming Batches
   getMyUpcomingBatches: (status = "Upcoming", pageNumber = 1, pageSize = 10) =>
     fetchMyBatches(status, pageNumber, pageSize),
 
+  // 3. Get My Completed Batches
   getMyCompletedBatches: (pageNumber = 1, pageSize = 10) =>
     fetchMyBatches("Completed", pageNumber, pageSize),
 
+  // 4. Get Batch By ID
   getBatchById: async (batchId) => {
-    if (!batchId) throw new Error("Batch ID is required.");
+    if (!batchId) {
+      throw new Error("Batch ID is required.");
+    }
 
-    const response = await fetch(
-      `${API_BASE}/Batch/Get-BatchById/${batchId}`,
-      { method: "GET", headers: getHeaders() }
-    );
+    try {
+      const response = await api.get(
+        `/Batch/Get-BatchById/${batchId}`
+      );
 
-    return readResponse(response, "Failed to fetch batch details.");
+      return validateResponse(
+        response.data,
+        "Failed to fetch batch details."
+      );
+    } catch (error) {
+      throw new Error(
+        getErrorMessage(error, "Failed to fetch batch details.")
+      );
+    }
   },
 
+  // 5. Get Batch Students
   getBatchStudents: async (batchId) => {
-    if (!batchId) throw new Error("Batch ID is required.");
+    if (!batchId) {
+      throw new Error("Batch ID is required.");
+    }
 
-    const response = await fetch(
-      `${API_BASE}/Batch/Get-BatchStudents/${batchId}`,
-      { method: "GET", headers: getHeaders() }
-    );
+    try {
+      const response = await api.get(
+        `/Batch/Get-BatchStudents/${batchId}`
+      );
 
-    return readResponse(response, "Failed to fetch students.");
+      return validateResponse(
+        response.data,
+        "Failed to fetch students."
+      );
+    } catch (error) {
+      throw new Error(
+        getErrorMessage(error, "Failed to fetch students.")
+      );
+    }
   },
 
+  // 6. Get Batch Syllabus
   getBatchSyllabus: async (batchId) => {
-    if (!batchId) throw new Error("Batch ID is required.");
+    if (!batchId) {
+      throw new Error("Batch ID is required.");
+    }
 
-    const response = await fetch(
-      `${API_BASE}/Batch/Get-BatchSyllabus/${batchId}`,
-      { method: "GET", headers: getHeaders() }
-    );
+    try {
+      const response = await api.get(
+        `/Batch/Get-BatchSyllabus/${batchId}`
+      );
 
-    return readResponse(response, "Failed to fetch syllabus.");
+      return validateResponse(
+        response.data,
+        "Failed to fetch syllabus."
+      );
+    } catch (error) {
+      throw new Error(
+        getErrorMessage(error, "Failed to fetch syllabus.")
+      );
+    }
   },
 
-  // Teacher Batch Overview
+  // 7. Teacher Batch Overview
   getBatchOverview: async (batchId) => {
-    if (!batchId) throw new Error("Batch ID is required.");
+    if (!batchId) {
+      throw new Error("Batch ID is required.");
+    }
 
-    const response = await fetch(
-      `${API_BASE}/Teacher/Get-Batch-Overview/${batchId}`,
-      {
-        method: "GET",
-        headers: getHeaders(),
-      }
-    );
+    try {
+      const response = await api.get(
+        `/Teacher/Get-Batch-Overview/${batchId}`
+      );
 
-    return readResponse(response, "Failed to fetch batch overview.");
+      return validateResponse(
+        response.data,
+        "Failed to fetch batch overview."
+      );
+    } catch (error) {
+      throw new Error(
+        getErrorMessage(error, "Failed to fetch batch overview.")
+      );
+    }
   },
 
-  // Upload material
-  // Expected backend route:
-  // POST /api/Teacher/Upload-Batch-Material/{batchId}
+  // 8. Upload Batch Material (FormData)
   uploadBatchMaterial: async (batchId, { title, moduleId, file }) => {
-    if (!batchId) throw new Error("Batch ID is required.");
-    if (!title?.trim()) throw new Error("Material title is required.");
-    if (!file) throw new Error("Please select a file.");
-
-    const formData = new FormData();
-
-    formData.append("Title", title.trim());
-    formData.append("File", file);
-
-    if (moduleId) {
-      formData.append("ModuleId", String(moduleId));
+    if (!batchId) {
+      throw new Error("Batch ID is required.");
     }
 
-    const response = await fetch(
-      `${API_BASE}/Teacher/Upload-Batch-Material/${batchId}`,
-      {
-        method: "POST",
-        headers: {
-          Accept: "application/json",
-          ...(localStorage.getItem("token")
-            ? {
-                Authorization: `Bearer ${localStorage.getItem("token")}`,
-              }
-            : {}),
-        },
-        body: formData,
+    if (!title?.trim()) {
+      throw new Error("Material title is required.");
+    }
+
+    if (!file) {
+      throw new Error("Please select a file.");
+    }
+
+    try {
+      const formData = new FormData();
+
+      formData.append("Title", title.trim());
+      formData.append("File", file);
+
+      if (moduleId) {
+        formData.append("ModuleId", String(moduleId));
       }
-    );
 
-    return readResponse(response, "Failed to upload material.");
+      const response = await api.post(
+        `/Teacher/Upload-Batch-Material/${batchId}`,
+        formData
+      );
+
+      return validateResponse(
+        response.data,
+        "Failed to upload material."
+      );
+    } catch (error) {
+      throw new Error(
+        getErrorMessage(error, "Failed to upload material.")
+      );
+    }
   },
+
+  // 9. Create Course Material
   createCourseMaterial: async (formData) => {
-    // FormData bhejte waqt Content-Type manually set NAHI karte
-    const response = await fetch(`${API_BASE}/Course/Create-CourseMaterial`, {
-      method: "POST",
-      headers: {
-        Accept: "application/json",
-        ...(localStorage.getItem("token")
-          ? { Authorization: `Bearer ${localStorage.getItem("token")}` }
-          : {}),
-      },
-      body: formData,
-    });
+    try {
+      const response = await api.post(
+        "/Course/Create-CourseMaterial",
+        formData
+      );
 
-    return readResponse(response, "Failed to create material.");
+      return validateResponse(
+        response.data,
+        "Failed to create material."
+      );
+    } catch (error) {
+      throw new Error(
+        getErrorMessage(error, "Failed to create material.")
+      );
+    }
   },
 
-    // ... existing code ...
-
+  // 10. Get Course Modules
   getCourseModules: async (pageNumber = 1, pageSize = 100, courseId) => {
-    const params = new URLSearchParams({ 
-      PageNumber: String(pageNumber), 
-      PageSize: String(pageSize) 
-    });
-    
-    if (courseId) {
-      params.append("CourseId", String(courseId));
+    try {
+      const params = {
+        PageNumber: pageNumber,
+        PageSize: pageSize,
+      };
+
+      if (courseId) {
+        params.CourseId = courseId;
+      }
+
+      const response = await api.get(
+        "/Course/Get-List-Course-Syllabus",
+        { params }
+      );
+
+      return validateResponse(
+        response.data,
+        "Failed to fetch modules."
+      );
+    } catch (error) {
+      throw new Error(
+        getErrorMessage(error, "Failed to fetch modules.")
+      );
+    }
+  },
+
+  // 11. Update Course Material Status
+  updateCourseMaterialStatus: async (id) => {
+    if (!id) {
+      throw new Error("Material ID is required.");
     }
 
-    // Endpoint updated to Course-Syllabus
-    const response = await fetch(`${API_BASE}/Course/Get-List-Course-Syllabus?${params}`, {
-      method: "GET",
-      headers: getHeaders(),
-    });
-    return readResponse(response, "Failed to fetch modules.");
-  },
-    // Toggle Material Status API
-  updateCourseMaterialStatus: async (id) => {
-    if (!id) throw new Error("Material ID is required.");
-    
-    // ✅ FIX: Id ko path me nahi, query parameter (?Id=) me bhejein
-    const url = `${API_BASE}/Course/update-status-CourseMaterial?Id=${id}`;
-    
-    const response = await fetch(url, {
-      method: "PUT",
-      headers: getHeaders(),
-    });
+    try {
+      const response = await api.put(
+        "/Course/update-status-CourseMaterial",
+        null,
+        {
+          params: { Id: id },
+        }
+      );
 
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(data.message || 'Failed to update status.');
-    return data;
+      return response.data;
+    } catch (error) {
+      throw new Error(
+        getErrorMessage(error, "Failed to update status.")
+      );
+    }
   },
+
+  // 12. Get Course Material By ID
   getCourseMaterialById: async (id) => {
-    if (!id) throw new Error("Material ID is required.");
-    const url = `${API_BASE}/Course/CouseMaterial?Id=${id}`;
-    const response = await fetch(url, {
-      method: "GET",
-      headers: getHeaders(),
-    });
-    return readResponse(response, "Failed to fetch material details.");
+    if (!id) {
+      throw new Error("Material ID is required.");
+    }
+
+    try {
+      const response = await api.get(
+        "/Course/CouseMaterial",
+        {
+          params: { Id: id },
+        }
+      );
+
+      return validateResponse(
+        response.data,
+        "Failed to fetch material details."
+      );
+    } catch (error) {
+      throw new Error(
+        getErrorMessage(error, "Failed to fetch material details.")
+      );
+    }
   },
 
-  // Update Material API (FormData)
+  // 13. Update Course Material (FormData)
   updateCourseMaterial: async (formData) => {
-    const url = `${API_BASE}/Course/Update-CourseMaterial`;
-    const response = await fetch(url, {
-      method: "PUT",
-      headers: {
-        Accept: "application/json",
-        // Content-Type set nahi karna, browser khud boundary set karega
-        ...(localStorage.getItem("token")
-          ? { Authorization: `Bearer ${localStorage.getItem("token")}` }
-          : {}),
-      },
-      body: formData,
-    });
-    return readResponse(response, "Failed to update material.");
+    try {
+      const response = await api.put(
+        "/Course/Update-CourseMaterial",
+        formData
+      );
+
+      return validateResponse(
+        response.data,
+        "Failed to update material."
+      );
+    } catch (error) {
+      throw new Error(
+        getErrorMessage(error, "Failed to update material.")
+      );
+    }
   },
 
-
-  // Create Course Video API
+  // 14. Create Course Video (FormData)
   createCourseVideo: async (formData) => {
     if (!formData) {
       throw new Error("Video form data is required.");
     }
 
-    const response = await fetch(
-      `${API_BASE}/LiveClass/Create-CourseVideo`,
-      {
-        method: "POST",
-        headers: {
-          Accept: "application/json",
-          ...(localStorage.getItem("token")
-            ? {
-                Authorization: `Bearer ${localStorage.getItem("token")}`,
-              }
-            : {}),
-        },
-        body: formData,
-      }
-    );
+    try {
+      const response = await api.post(
+        "/LiveClass/Create-CourseVideo",
+        formData
+      );
 
-    return readResponse(
-      response,
-      "Failed to create course video."
-    );
+      return validateResponse(
+        response.data,
+        "Failed to create course video."
+      );
+    } catch (error) {
+      throw new Error(
+        getErrorMessage(error, "Failed to create course video.")
+      );
+    }
   },
 
+  // 15. Get Batch Classes
   getBatchClasses: async (batchId) => {
-  if (!batchId) throw new Error("Batch ID is required.");
+    if (!batchId) {
+      throw new Error("Batch ID is required.");
+    }
 
-  // API endpoint ke exact route: Get-List-CourseVideo
-  const params = new URLSearchParams({
-    batchId: String(batchId),
-  });
+    try {
+      const response = await api.get(
+        "/LiveClass/Get-List-CourseVideo",
+        {
+          params: {
+            batchId: String(batchId),
+          },
+        }
+      );
 
-  const response = await fetch(
-    `${API_BASE}/LiveClass/Get-List-CourseVideo?${params}`,
-    { method: "GET", headers: getHeaders() }
-  );
+      return validateResponse(
+        response.data,
+        "Failed to fetch classes."
+      );
+    } catch (error) {
+      throw new Error(
+        getErrorMessage(error, "Failed to fetch classes.")
+      );
+    }
+  },
 
-  return readResponse(response, "Failed to fetch classes.");
-},
+  // 16. Update Course Video (FormData)
   updateCourseVideo: async (formData) => {
-    const response = await fetch(`${API_BASE}/LiveClass/Update-CourseVideo`, {
-      method: "PUT",
-      headers: {
-        Accept: "application/json",
-        ...(localStorage.getItem("token") ? { Authorization: `Bearer ${localStorage.getItem("token")}` } : {}),
-      },
-      body: formData,
-    });
-    return readResponse(response, "Failed to update class.");
+    try {
+      const response = await api.put(
+        "/LiveClass/Update-CourseVideo",
+        formData
+      );
+
+      return validateResponse(
+        response.data,
+        "Failed to update class."
+      );
+    } catch (error) {
+      throw new Error(
+        getErrorMessage(error, "Failed to update class.")
+      );
+    }
   },
 
-   updateCourseVideoStatus: async (id) => {
-    if (!id) throw new Error("Class ID is required.");
-    
-    const response = await fetch(`${API_BASE}/LiveClass/update-status-CourseVideo?Id=${id}`, {
-      method: "PUT",
-      headers: getHeaders(),
-    });
-    
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(data.message || "Failed to update status / delete class.");
-    return data;
+  // 17. Update Course Video Status
+  updateCourseVideoStatus: async (id) => {
+    if (!id) {
+      throw new Error("Class ID is required.");
+    }
+
+    try {
+      const response = await api.put(
+        "/LiveClass/update-status-CourseVideo",
+        null,
+        {
+          params: { Id: id },
+        }
+      );
+
+      return response.data;
+    } catch (error) {
+      throw new Error(
+        getErrorMessage(
+          error,
+          "Failed to update status / delete class."
+        )
+      );
+    }
   },
-// batchService.js ke andar add karein
-getStudentCourseVideos: async (batchId) => {
-  if (!batchId) throw new Error("Batch ID is required.");
-  
-  const params = new URLSearchParams({ 
-    batchId: String(batchId) 
-  });
 
-  const response = await fetch(`${API_BASE}/LiveClass/Get-Student-CourseVideo?${params}`, {
-    method: "GET",
-    headers: getHeaders(),
-  });
-  
-  return readResponse(response, "Failed to fetch student videos.");
-},
+  // 18. Get Student Course Videos
+  getStudentCourseVideos: async (batchId) => {
+    if (!batchId) {
+      throw new Error("Batch ID is required.");
+    }
 
+    try {
+      const response = await api.get(
+        "/LiveClass/Get-Student-CourseVideo",
+        {
+          params: {
+            batchId: String(batchId),
+          },
+        }
+      );
+
+      return validateResponse(
+        response.data,
+        "Failed to fetch student videos."
+      );
+    } catch (error) {
+      throw new Error(
+        getErrorMessage(error, "Failed to fetch student videos.")
+      );
+    }
+  },
 
   // ==========================================
   // STUDENT VIDEO PROGRESS APIs
   // ==========================================
 
-  // 1. Get saved progress of selected video
+  // 19. Get Video Progress
   getVideoProgress: async (videoId) => {
-    if (!videoId) throw new Error("Video ID is required.");
+    if (!videoId) {
+      throw new Error("Video ID is required.");
+    }
 
-    const response = await fetch(
-      `${API_BASE}/LiveClass/${videoId}`,
-      {
-        method: "GET",
-        headers: getHeaders(),
-      }
-    );
+    try {
+      const response = await api.get(
+        `/LiveClass/${videoId}`
+      );
 
-    return readResponse(response, "Failed to fetch video progress.");
+      return validateResponse(
+        response.data,
+        "Failed to fetch video progress."
+      );
+    } catch (error) {
+      throw new Error(
+        getErrorMessage(error, "Failed to fetch video progress.")
+      );
+    }
   },
 
-  // 2. Start a new watch session
+  // 20. Start Video Session
   startVideoSession: async (videoId) => {
-    if (!videoId) throw new Error("Video ID is required.");
+    if (!videoId) {
+      throw new Error("Video ID is required.");
+    }
 
-    const response = await fetch(
-      `${API_BASE}/LiveClass/StartSession`,
-      {
-        method: "POST",
-        headers: {
-          ...getHeaders(),
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ videoId: Number(videoId) }),
-      }
-    );
+    try {
+      const response = await api.post(
+        "/LiveClass/StartSession",
+        {
+          videoId: Number(videoId),
+        }
+      );
 
-    return readResponse(response, "Failed to start video session.");
+      return validateResponse(
+        response.data,
+        "Failed to start video session."
+      );
+    } catch (error) {
+      throw new Error(
+        getErrorMessage(error, "Failed to start video session.")
+      );
+    }
   },
 
-  // 3. Save video progress/checkpoint
+  // 21. Save Video Progress
   saveVideoProgress: async (payload) => {
-    if (!payload) throw new Error("Progress payload is required.");
+    if (!payload) {
+      throw new Error("Progress payload is required.");
+    }
 
-    const response = await fetch(
-      `${API_BASE}/LiveClass/SaveProgress`,
-      {
-        method: "POST",
-        headers: {
-          ...getHeaders(),
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(payload),
-      }
-    );
+    try {
+      const response = await api.post(
+        "/LiveClass/SaveProgress",
+        payload
+      );
 
-    return readResponse(response, "Failed to save video progress.");
+      return validateResponse(
+        response.data,
+        "Failed to save video progress."
+      );
+    } catch (error) {
+      throw new Error(
+        getErrorMessage(error, "Failed to save video progress.")
+      );
+    }
   },
 
-  // 4. End watch session
+  // 22. End Video Session
   endVideoSession: async (sessionId, reason = "Completed") => {
-    if (!sessionId) return null;
+    if (!sessionId) {
+      return null;
+    }
 
-    const params = new URLSearchParams({
-      sessionId: String(sessionId),
-      reason: String(reason),
-    });
+    try {
+      const response = await api.post(
+        "/LiveClass/EndSession",
+        null,
+        {
+          params: {
+            sessionId: String(sessionId),
+            reason: String(reason),
+          },
+        }
+      );
 
-    const response = await fetch(
-      `${API_BASE}/LiveClass/EndSession?${params}`,
-      {
-        method: "POST",
-        headers: getHeaders(),
-      }
-    );
-
-    return readResponse(response, "Failed to end video session.");
+      return validateResponse(
+        response.data,
+        "Failed to end video session."
+      );
+    } catch (error) {
+      throw new Error(
+        getErrorMessage(error, "Failed to end video session.")
+      );
+    }
   },
 
-   getBatchAttendanceSummary: async (batchId) => {
-    if (!batchId) throw new Error("Batch ID is required.");
+  // ==========================================
+  // ATTENDANCE APIs
+  // ==========================================
 
-    const response = await fetch(
-      `${API_BASE}/Teacher/Get-List-AttendanceSummery/${batchId}/teacher`,
-      { method: "GET", headers: getHeaders() }
-    );
+  // 23. Get Batch Attendance Summary
+  getBatchAttendanceSummary: async (batchId) => {
+    if (!batchId) {
+      throw new Error("Batch ID is required.");
+    }
 
-    return readResponse(response, "Failed to fetch batch attendance summary.");
+    try {
+      const response = await api.get(
+        `/Teacher/Get-List-AttendanceSummery/${batchId}/teacher`
+      );
+
+      return validateResponse(
+        response.data,
+        "Failed to fetch batch attendance summary."
+      );
+    } catch (error) {
+      throw new Error(
+        getErrorMessage(
+          error,
+          "Failed to fetch batch attendance summary."
+        )
+      );
+    }
   },
 
-  // 2. Particular student attendance detail (drill-down)
+  // 24. Get Particular Student Attendance Summary
   getParticularStudentAttendanceSummary: async (batchId, studentId) => {
-    if (!batchId) throw new Error("Batch ID is required.");
-    if (!studentId) throw new Error("Student ID is required.");
+    if (!batchId) {
+      throw new Error("Batch ID is required.");
+    }
 
-    const response = await fetch(
-      `${API_BASE}/Teacher/Get-List-Particular-Student/${studentId}/AttendanceSummary/${batchId}`,
-      { method: "GET", headers: getHeaders() }
-    );
+    if (!studentId) {
+      throw new Error("Student ID is required.");
+    }
 
-    return readResponse(response, "Failed to fetch student attendance summary.");
+    try {
+      const response = await api.get(
+        `/Teacher/Get-List-Particular-Student/${studentId}/AttendanceSummary/${batchId}`
+      );
+
+      return validateResponse(
+        response.data,
+        "Failed to fetch student attendance summary."
+      );
+    } catch (error) {
+      throw new Error(
+        getErrorMessage(
+          error,
+          "Failed to fetch student attendance summary."
+        )
+      );
+    }
   },
 
-   createStudentAttendance: async (payload) => {
+  // 25. Create Student Attendance
+  createStudentAttendance: async (payload) => {
     if (!payload?.attendanceRecords?.length) {
       throw new Error("At least one attendance record is required.");
     }
 
-    const response = await fetch(`${API_BASE}/Teacher/Create-Student-Attendance`, {
-      method: "POST",
-      headers: {
-        ...getHeaders(),
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify(payload),
-    });
+    try {
+      const response = await api.post(
+        "/Teacher/Create-Student-Attendance",
+        payload
+      );
 
-    return readResponse(response, "Failed to mark attendance.");
+      return validateResponse(
+        response.data,
+        "Failed to mark attendance."
+      );
+    } catch (error) {
+      throw new Error(
+        getErrorMessage(error, "Failed to mark attendance.")
+      );
+    }
   },
 
-    // Get teacher's batch class sessions (for attendance marking)
-  getTeacherBatchClassSessions: async (batchId, pageNumber = 1, pageSize = 100) => {
-    if (!batchId) throw new Error("Batch ID is required.");
+  // 26. Get Teacher Batch Class Sessions
+  getTeacherBatchClassSessions: async (
+    batchId,
+    pageNumber = 1,
+    pageSize = 100
+  ) => {
+    if (!batchId) {
+      throw new Error("Batch ID is required.");
+    }
 
-    const params = new URLSearchParams({
-      batchId: String(batchId),
-      pageNumber: String(pageNumber),
-      pageSize: String(pageSize),
-    });
+    try {
+      const response = await api.get(
+        "/Teacher/Get-List-BatchClassSession",
+        {
+          params: {
+            batchId: String(batchId),
+            pageNumber: String(pageNumber),
+            pageSize: String(pageSize),
+          },
+        }
+      );
 
-    const response = await fetch(
-      `${API_BASE}/Teacher/Get-List-BatchClassSession?${params}`,
-      { method: "GET", headers: getHeaders() }
-    );
-
-    return readResponse(response, "Failed to fetch batch class sessions.");
+      return validateResponse(
+        response.data,
+        "Failed to fetch batch class sessions."
+      );
+    } catch (error) {
+      throw new Error(
+        getErrorMessage(
+          error,
+          "Failed to fetch batch class sessions."
+        )
+      );
+    }
   },
 };

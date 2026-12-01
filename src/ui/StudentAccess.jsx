@@ -88,9 +88,17 @@ export default function StudentAccess() {
     if (mode === 'login') {
       const result = await loginUser({ email: form.email, password: form.password });
       if (result.success) {
-        showToast('success', 'Login Successful', result.data.message || 'Welcome back!');
+        const loginData = result.data?.data || {};
+
+        // Agar user dusre device/browser par logged in tha, to use bata do
+        // ki wo session logout kar diya gaya hai.
+        const successMessage = loginData.loggedOutOtherSessions
+          ? 'You were signed out from your other device or browser.'
+          : (result.data.message || 'Welcome back!');
+
+        showToast('success', 'Login Successful', successMessage);
         setForm(prev => ({ ...prev, password: '' }));
-        const roles = result.data.data.roles || [];
+        const roles = loginData.roles || [];
         closeStudentAccess();
         setTimeout(() => {
           if (roles.includes('SuperAdmin') || roles.includes('Admin')) navigate('/admin');

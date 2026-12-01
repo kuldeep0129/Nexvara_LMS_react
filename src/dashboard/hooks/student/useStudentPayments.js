@@ -78,8 +78,7 @@ export const useStudentPayments = () => {
       const safeItems = Array.isArray(rawItems) ? rawItems : [];
       setPayments(safeItems.map(normalizePayment));
     } catch (err) {
-      if (err.name === "AbortError") return;
-      setPayments([]);
+if (signal?.aborted) return;      setPayments([]);
       setError(err.message || "Unable to load payment history.");
     } finally {
       if (!signal?.aborted) setLoading(false);

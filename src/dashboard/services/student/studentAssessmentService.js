@@ -1,51 +1,176 @@
-const API_BASE = (
-  import.meta.env.VITE_API_BASE_URL || "https://localhost:7081/api"
-).replace(/\/+$/, "");
 
-const getHeaders = () => {
-  const token = localStorage.getItem("accessToken") || localStorage.getItem("token");
-  return {
-    Accept: "application/json",
-    "Content-Type": "application/json",
-    ...(token ? { Authorization: `Bearer ${token}` } : {}),
-  };
+import api from "../../../../src/services/api";
+
+// ==========================================
+// RESPONSE UNWRAP
+// ==========================================
+const unwrap = (result) =>
+  result?.data ??
+  result?.Data ??
+  result?.result ??
+  result?.Result ??
+  result;
+
+// ==========================================
+// ERROR HANDLING
+// ==========================================
+const getErrorMessage = (error, fallbackMessage) => {
+  const data = error.response?.data;
+
+  if (data?.errors) {
+    return Object.entries(data.errors)
+      .map(([field, messages]) => {
+        return `${field}: ${
+          Array.isArray(messages) ? messages.join(", ") : messages
+        }`;
+      })
+      .join(" | ");
+  }
+
+  return (
+    data?.message ||
+    data?.Message ||
+    data?.title ||
+    error.message ||
+    fallbackMessage
+  );
 };
 
-const unwrap = (result) => result?.data ?? result?.Data ?? result?.result ?? result?.Result ?? result;
-
-async function request(path, options = {}, fallback = "Assessment request failed.") {
-  const response = await fetch(`${API_BASE}${path}`, {
-    ...options,
-    headers: { ...getHeaders(), ...(options.headers || {}) },
-  });
-  const result = await response.json().catch(() => ({}));
-  if (!response.ok || result?.success === false || result?.Success === false) {
+// ==========================================
+// RESPONSE VALIDATION
+// ==========================================
+const validateResponse = (result, fallbackMessage) => {
+  if (
+    result?.success === false ||
+    result?.Success === false
+  ) {
     throw new Error(
-      result?.message || result?.Message || `${fallback} (${response.status})`
+      result?.message ||
+      result?.Message ||
+      fallbackMessage
     );
   }
+
   return unwrap(result);
-}
-
-export const studentAssessmentService = {
-  getMyAssessments: () =>
-    request("/Student/Get-My-Assessments", { method: "GET" }, "Unable to load assessments."),
-
-  getAssessmentDetails: (assessmentId) =>
-    request(`/Student/Get-Assessment-Details/${assessmentId}`, { method: "GET" }, "Unable to load assessment questions."),
-
-  startAssessment: (assessmentId) =>
-    request(`/Student/Start-Assessment/${assessmentId}`, { method: "POST" }, "Unable to start assessment."),
-
-  submitAssessment: (attemptId, payload) =>
-    request(
-      `/Student/Submit-Assessment/${attemptId}`,
-      { method: "POST", body: JSON.stringify(payload) },
-      "Unable to submit assessment."
-    ),
-
-  getMyAssessmentResults: () =>
-    request("/Student/Get-My-Assessment-Results", { method: "GET" }, "Unable to load assessment results."),
 };
 
+// ==========================================
+// STUDENT ASSESSMENT SERVICE
+// ==========================================
+export const studentAssessmentService = {
+
+  // 1. Get My Assessments
+  getMyAssessments: async () => {
+    try {
+      const response = await api.get(
+        "/Student/Get-My-Assessments"
+      );
+
+      return validateResponse(
+        response.data,
+        "Unable to load assessments."
+      );
+    } catch (error) {
+      throw new Error(
+        getErrorMessage(error, "Unable to load assessments.")
+      );
+    }
+  },
+
+  // 2. Get Assessment Details
+  getAssessmentDetails: async (assessmentId) => {
+    if (!assessmentId) {
+      throw new Error("Assessment ID is required.");
+    }
+
+    try {
+      const response = await api.get(
+        `/Student/Get-Assessment-Details/${assessmentId}`
+      );
+
+      return validateResponse(
+        response.data,
+        "Unable to load assessment questions."
+      );
+    } catch (error) {
+      throw new Error(
+        getErrorMessage(
+          error,
+          "Unable to load assessment questions."
+        )
+      );
+    }
+  },
+
+  // 3. Start Assessment
+  startAssessment: async (assessmentId) => {
+    if (!assessmentId) {
+      throw new Error("Assessment ID is required.");
+    }
+
+    try {
+      const response = await api.post(
+        `/Student/Start-Assessment/${assessmentId}`
+      );
+
+      return validateResponse(
+        response.data,
+        "Unable to start assessment."
+      );
+    } catch (error) {
+      throw new Error(
+        getErrorMessage(error, "Unable to start assessment.")
+      );
+    }
+  },
+
+  // 4. Submit Assessment
+  submitAssessment: async (attemptId, payload) => {
+    if (!attemptId) {
+      throw new Error("Attempt ID is required.");
+    }
+
+    if (!payload) {
+      throw new Error("Assessment submission payload is required.");
+    }
+
+    try {
+      const response = await api.post(
+        `/Student/Submit-Assessment/${attemptId}`,
+        payload
+      );
+
+      return validateResponse(
+        response.data,
+        "Unable to submit assessment."
+      );
+    } catch (error) {
+      throw new Error(
+        getErrorMessage(error, "Unable to submit assessment.")
+      );
+    }
+  },
+
+  // 5. Get My Assessment Results
+  getMyAssessmentResults: async () => {
+    try {
+      const response = await api.get(
+        "/Student/Get-My-Assessment-Results"
+      );
+
+      return validateResponse(
+        response.data,
+        "Unable to load assessment results."
+      );
+    } catch (error) {
+      throw new Error(
+        getErrorMessage(error, "Unable to load assessment results.")
+      );
+    }
+  },
+};
+
+// ==========================================
+// EXPORT UNWRAP HELPER
+// ==========================================
 export const assessmentUnwrap = unwrap;
